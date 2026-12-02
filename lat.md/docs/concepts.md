@@ -58,9 +58,12 @@ Lat supports source-symbol links and code references in the following languages,
 - **JavaScript:** `.js`, `.jsx`
 - **PHP:** `.php`
 - **Python:** `.py`
+- **Ruby:** `.rb`
 - **Rust:** `.rs`
 - **Swift:** `.swift`
 - **TypeScript:** `.ts`, `.tsx`
+
+Ruby uses qualified type names such as `[[app/gateway.rb#Billing::Gateway#ready?]]` and prefixes class methods with `self.`, as in `[[app/gateway.rb#Billing::Gateway#self.build]]`. Use `# @lat: [[section-id]]` in Ruby source and tests to link back to documentation. Symbol links target explicit declarations in the file.
 
 For these files, `lat check` verifies that linked symbols exist, and Lat UI can navigate to their definitions. Lat also discovers `@lat:` comments that connect code to documented sections.
 

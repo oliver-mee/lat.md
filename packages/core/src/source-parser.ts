@@ -105,6 +105,7 @@ const grammarMap = {
   '.jsx': 'tree-sitter-javascript.wasm',
   '.php': 'tree-sitter-php.wasm',
   '.py': 'tree-sitter-python.wasm',
+  '.rb': 'tree-sitter-ruby.wasm',
   '.rs': 'tree-sitter-rust.wasm',
   '.swift': 'tree-sitter-swift.wasm',
   '.ts': 'tree-sitter-typescript.wasm',
@@ -1016,6 +1017,108 @@ function extractPhpSymbols(tree: Tree): SourceSymbol[] {
   return symbols;
 }
 
+function extractRubySymbols(tree: Tree): SourceSymbol[] {
+  const symbols: SourceSymbol[] = [];
+  const lines = tree.rootNode.text.split('\n');
+
+  function add(
+    node: SyntaxNode,
+    name: string,
+    kind: SourceSymbol['kind'],
+    parent?: string,
+  ): void {
+    symbols.push({
+      name,
+      kind,
+      ...(parent ? { parent } : {}),
+      startLine: node.startPosition.row + 1,
+      endLine: node.endPosition.row + 1,
+      signature: lines[node.startPosition.row].trim(),
+    });
+  }
+
+  function visit(node: SyntaxNode, parent?: string, singleton = false): void {
+    switch (node.type) {
+      case 'program':
+      case 'body_statement':
+        for (const child of node.namedChildren) visit(child, parent, singleton);
+        break;
+      case 'class':
+      case 'module': {
+        const name = node.childForFieldName('name');
+        if (!name || singleton) break;
+        // Keep Ruby namespaces in one component of Lat's Type#member path.
+        const qualified =
+          name.type === 'constant' && parent
+            ? `${parent}::${name.text}`
+            : name.text.replace(/\s+/g, '').replace(/^::/, '');
+        add(node, qualified, node.type === 'class' ? 'class' : 'type');
+        const body = node.childForFieldName('body');
+        if (body) visit(body, qualified);
+        break;
+      }
+      case 'singleton_class': {
+        const body = node.childForFieldName('body');
+        if (
+          parent &&
+          !singleton &&
+          node.childForFieldName('value')?.type === 'self' &&
+          body
+        ) {
+          visit(body, parent, true);
+        }
+        break;
+      }
+      case 'method':
+      case 'singleton_method': {
+        const name = extractName(node);
+        const explicitSingleton = node.type === 'singleton_method';
+        if (
+          !name ||
+          (explicitSingleton &&
+            (!parent ||
+              singleton ||
+              node.childForFieldName('object')?.type !== 'self'))
+        )
+          break;
+        add(
+          node,
+          singleton || explicitSingleton ? `self.${name}` : name,
+          parent ? 'method' : 'function',
+          parent,
+        );
+        break;
+      }
+      case 'assignment': {
+        const name = node.childForFieldName('left');
+        if (name?.type === 'constant' && !singleton)
+          add(node, name.text, 'const', parent);
+        break;
+      }
+      case 'call': {
+        // Visibility modifiers can wrap a declaration as their argument.
+        const modifier = node.childForFieldName('method')?.text;
+        const declaration =
+          node.childForFieldName('arguments')?.firstNamedChild;
+        if (
+          (modifier === 'private' ||
+            modifier === 'protected' ||
+            modifier === 'public') &&
+          !node.childForFieldName('receiver') &&
+          (declaration?.type === 'method' ||
+            declaration?.type === 'singleton_method')
+        ) {
+          visit(declaration, parent, singleton);
+        }
+        break;
+      }
+    }
+  }
+
+  visit(tree.rootNode);
+  return symbols;
+}
+
 function extractRustSymbols(tree: Tree): SourceSymbol[] {
   const symbols: SourceSymbol[] = [];
   const root = tree.rootNode;
@@ -1563,6 +1666,7 @@ const symbolExtractors = {
   '.jsx': extractTsSymbols,
   '.php': extractPhpSymbols,
   '.py': extractPySymbols,
+  '.rb': extractRubySymbols,
   '.rs': extractRustSymbols,
   '.swift': extractSwiftSymbols,
   '.ts': extractTsSymbols,

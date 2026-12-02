@@ -11,6 +11,7 @@ export const SOURCE_FILE_EXTENSIONS = [
   '.jsx',
   '.php',
   '.py',
+  '.rb',
   '.rs',
   '.swift',
   '.ts',

@@ -118,6 +118,7 @@ Reference functions, classes, constants, and methods in source files:
 [[src/config.ts#getConfigDir]]          — function
 [[src/server.ts#App#listen]]            — class method
 [[lib/utils.py#parse_args]]             — Python function
+[[app/gateway.rb#Billing::Gateway#ready?]] — Ruby instance method
 [[src/lib.rs#Greeter#greet]]            — Rust impl method
 [[src/app.go#Greeter#Greet]]            — Go method
 [[src/app.h#Greeter]]                   — C struct
@@ -142,7 +143,7 @@ def init():
     ...
 ```
 
-Supported comment styles: `//` (JS/TS/Rust/Go/C/PHP) and `#` (Python/PHP).
+Supported comment styles: `//` (JS/TS/Rust/Go/C/PHP) and `#` (Python/PHP/Ruby).
 
 Place one `@lat:` comment per section, at the relevant code — not at the top of the file.
 
